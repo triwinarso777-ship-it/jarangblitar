@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Peminjaman Barang - Dinas Pendidikan Kab. Blitar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    /* --- Base Styles --- */
+    body { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+    
+    /* Navigation Active State */
+    .tab-active { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: white; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4); }
+    
+    /* Card Styling */
+    .card-shadow { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); }
+    
+    /* Status Badges */
+    .status-badge { padding: 4px 12px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; border: 1px solid transparent; display: inline-block; white-space: nowrap; }
+    .badge-pending { background-color: #fef9c3; color: #854d0e; border-color: #fde047; }
+    .badge-approved { background-color: #dcfce7; color: #14532d; border-color: #86efac; }
+    .badge-returned { background-color: #f3e8ff; color: #581c87; border-color: #d8b4fe; }
+
+    /* Button Utilities */
+    .btn-primary { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); transition: all 0.3s ease; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4); }
+    .btn-primary:disabled { opacity: 0.6; transform: none; cursor: not-allowed; }
+    
+    /* Animations */
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+    
+    /* Toast Notification */
+    .toast { position: fixed; bottom: 80px; right: 20px; padding: 12px 24px; border-radius: 8px; color: white; font-weight: 500; z-index: 1000; animation: fadeIn 0.3s ease-out; }
+    @media (min-width: 768px) { .toast { bottom: 20px; } }
+    .toast-success { background: #059669; } .toast-error { background: #dc2626; }
+    
+    /* Template Select */
+    .template-btn { cursor: pointer; }
+    .template-active { border-color: #3b82f6 !important; background-color: #eff6ff !important; color: #1d4ed8 !important; }
+
+    /* Loading Overlay */
+    #loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.8); backdrop-filter: blur(2px); z-index: 9999; display: none; align-items: center; justify-content: center; flex-direction: column; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top: 4px solid #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+ </head>
+ <body class="h-full bg-slate-50">
+  
+  <div id="loading-overlay">
+    <div class="spinner mb-3"></div>
+    <p class="text-blue-800 font-semibold animate-pulse" id="loading-text">Memuat Data...</p>
+  </div>
+
+  <div id="app" class="h-full w-full overflow-auto flex flex-col">
+   
+   <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-blue-700 text-white shadow-lg shrink-0">
+    <div class="max-w-6xl mx-auto px-4 py-4 md:py-6">
+     <div class="flex items-center gap-4">
+      <div class="w-12 h-12 md:w-16 md:h-16 bg-white rounded-xl flex items-center justify-center shadow-lg shrink-0">
+       <svg class="w-8 h-8 md:w-10 md:h-10 text-blue-800" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+      </div>
+      <div class="overflow-hidden">
+       <h1 id="header-title" class="text-xl md:text-3xl font-bold truncate">Dinas Pendidikan</h1>
+       <p class="text-blue-200 text-xs md:text-base truncate">Sistem Peminjaman Barang Inventaris</p>
+      </div>
+     </div>
+    </div>
+   </header>
+   
+   <nav class="bg-white fixed bottom-0 left-0 right-0 md:relative md:sticky md:top-0 z-40 border-t border-slate-200 md:border-t-0 md:shadow-md shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] md:shadow-none pb-safe">
+    <div class="max-w-6xl mx-auto px-4">
+     <div class="flex gap-2 py-3 md:py-3 justify-around md:justify-start overflow-x-auto">
+       
+       <button onclick="switchTab('form')" id="tab-form" class="tab-active flex-1 md:flex-none px-4 py-3 md:py-3 rounded-xl font-semibold transition-all duration-300 flex items-center justify-center gap-2 whitespace-nowrap text-sm md:text-base shadow-sm">
+         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> 
+         <span class="hidden sm:inline">Form Pinjam</span> <span class="sm:hidden">Form</span>
+       </button> 
+       
+       <button onclick="switchTab('list')" id="tab-list" class="flex-1 md:flex-none px-4 py-3 md:py-3 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all duration-300 flex items-center justify-center gap-2 whitespace-nowrap text-sm md:text-base">
+         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg> 
+         Data
+       </button>
+
+       <button onclick="switchTab('stats')" id="tab-stats" class="flex-1 md:flex-none px-4 py-3 md:py-3 rounded-xl font-semibold text-gray-600 hover:bg-gray-100 transition-all duration-300 flex items-center justify-center gap-2 whitespace-nowrap text-sm md:text-base">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+        Statistik
+      </button>
+
+     </div>
+    </div>
+   </nav>
+
+   <main class="max-w-6xl mx-auto px-4 py-6 pb-24 md:pb-8 flex-1 w-full">
+    
+    <section id="section-form" class="animate-fade-in">
+     <div class="bg-white rounded-2xl card-shadow p-5 md:p-8">
+      <h2 class="text-lg md:text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+        <span class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-blue-700" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+        </span> 
+        <span id="form-title">Formulir Peminjaman</span>
+      </h2>
+      
+      <div id="edit-alert" class="hidden mb-6 bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-r-lg">
+        <div class="flex items-center">
+          <div class="flex-shrink-0"><svg class="h-5 w-5 text-yellow-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg></div>
+          <div class="ml-3"><p class="text-sm text-yellow-800 font-medium">Mode Edit Aktif</p></div>
+        </div>
+      </div>
+
+      <form id="form-peminjaman" onsubmit="handleSubmit(event)">
+       <div class="mb-8">
+        <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 pb-2 border-b-2 border-blue-100">Data Peminjam</h3>
+        <div class="grid md:grid-cols-2 gap-4">
+         <div>
+             <label for="nama_peminjam" class="block text-sm font-medium text-gray-700 mb-1">Nama Peminjam <span class="text-red-500">*</span></label>
+             <input type="text" id="nama_peminjam" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm" placeholder="Nama lengkap">
+         </div>
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Instansi/Unit Kerja <span class="text-red-500">*</span></label>
+             <select id="instansi_select" onchange="toggleUnitInput(this)" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all bg-white text-sm">
+                 <option value="" disabled selected>Pilih Unit Kerja</option>
+                 <option value="Bidang Kurikulum">Bidang Kurikulum</option>
+                 <option value="Bidang SD">Bidang SD</option>
+                 <option value="Bidang SMP">Bidang SMP</option>
+                 <option value="Bidang PAUD/PNF">Bidang PAUD/PNF</option>
+                 <option value="Bagian Keuangan">Bagian Keuangan</option>
+                 <option value="Bagian Sungram">Bagian Sungram</option>
+                 <option value="Sub Bagian Umum">Sub Bagian Umum</option>
+                 <option value="Sekretariat">Sekretariat</option>
+                 <option value="lainnya">Dan lain-lain</option>
+             </select>
+             <input type="text" id="instansi_manual" class="hidden w-full mt-2 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm animate-fade-in" placeholder="Sebutkan Unit Kerja...">
+         </div>
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">No. HP <span class="text-red-500">*</span></label>
+             <input type="tel" id="no_hp" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm" placeholder="Contoh: 08123456789">
+         </div>
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Keperluan <span class="text-red-500">*</span></label>
+             <textarea id="keperluan" required rows="2" class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm resize-none" placeholder="Detail kegiatan..."></textarea>
+         </div>
+        </div>
+       </div>
+
+       <div class="mb-8">
+        <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 pb-2 border-b-2 border-blue-100">Waktu Peminjaman</h3>
+        <div class="grid grid-cols-2 gap-4">
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Tgl Pinjam</label>
+             <input type="date" id="tanggal_pinjam" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm">
+         </div>
+         <div>
+             <label class="block text-sm font-medium text-gray-700 mb-1">Tgl Kembali</label>
+             <input type="date" id="tanggal_kembali" required class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm">
+         </div>
+        </div>
+       </div>
+
+       <div class="mb-8">
+        <h3 class="text-base md:text-lg font-semibold text-gray-700 mb-4 pb-2 border-b-2 border-blue-100">Daftar Barang</h3>
+        <div id="barang-container" class="space-y-3">
+         </div>
+        <button type="button" onclick="addBarang()" class="mt-3 w-full md:w-auto px-4 py-2 bg-blue-50 text-blue-700 rounded-xl hover:bg-blue-100 transition-all font-medium flex items-center justify-center gap-2 text-sm border border-blue-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg> Tambah Baris Barang 
+        </button>
+       </div>
+
+       <div class="flex flex-col-reverse md:flex-row justify-end gap-3 mt-8">
+           <button type="button" id="btn-cancel-edit" onclick="cancelEdit()" class="hidden w-full md:w-auto px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-all">Batal</button>
+           <button type="submit" id="btn-submit" class="w-full md:w-auto btn-primary px-8 py-3 text-white rounded-xl font-semibold text-lg flex items-center justify-center gap-2 shadow-lg hover:shadow-xl">
+             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg> 
+             Simpan Data 
+           </button>
+       </div>
+      </form>
+     </div>
+    </section>
+
+    <section id="section-list" class="hidden animate-fade-in pb-10">
+     <div class="bg-white rounded-2xl card-shadow p-5 md:p-8">
+      <div class="flex flex-col gap-4 mb-6">
+       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <h2 class="text-lg md:text-xl font-bold text-gray-800 flex items-center gap-2">
+            <span class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg></span> 
+            Data Peminjaman
+        </h2>
+        <button onclick="loadData()" class="self-start md:self-auto px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition flex items-center gap-2 text-sm font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            Muat Ulang
+        </button>
+       </div>
+
+       <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 flex flex-col md:flex-row gap-3">
+            <div class="flex-1">
+                <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Status</label>
+                <select id="filter-status" onchange="filterData()" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm bg-white"> 
+                    <option value="all">Semua Status</option> 
+                    <option value="pending">Menunggu</option> 
+                    <option value="approved">Disetujui</option> 
+                    <option value="returned">Dikembalikan</option> 
+                </select>
+            </div>
+            
+            <div class="flex-1">
+                <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Tipe Waktu</label>
+                <select id="filter-type" onchange="toggleDateFilter()" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm bg-white">
+                    <option value="all">Semua Waktu</option>
+                    <option value="daily">Per Hari</option>
+                    <option value="monthly">Per Bulan</option>
+                    <option value="yearly">Per Tahun</option>
+                </select>
+            </div>
+
+            <div class="flex-1">
+                <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Pilih Waktu</label>
+                <div id="filter-input-container">
+                    <input type="text" disabled class="w-full px-4 py-2 border border-gray-200 bg-gray-100 rounded-xl text-sm text-gray-400" value="-">
+                </div>
+            </div>
+       </div>
+      </div>
+      
+      <div id="list-container" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <section id="section-stats" class="hidden animate-fade-in pb-10">
+        <div class="space-y-6">
+            <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                <span class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg></span>
+                Statistik Peminjaman
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-blue-50 rounded-2xl p-6 border border-blue-100 flex justify-between items-center shadow-sm">
+                    <div>
+                        <p class="text-blue-600 text-sm font-semibold mb-1">Total Peminjaman</p>
+                        <h3 class="text-3xl font-bold text-blue-900" id="stat-total">0</h3>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-200 rounded-full flex items-center justify-center text-blue-700">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                    </div>
+                </div>
+                <div class="bg-yellow-50 rounded-2xl p-6 border border-yellow-100 flex justify-between items-center shadow-sm">
+                    <div>
+                        <p class="text-yellow-700 text-sm font-semibold mb-1">Menunggu Persetujuan</p>
+                        <h3 class="text-3xl font-bold text-yellow-900" id="stat-pending">0</h3>
+                    </div>
+                    <div class="w-12 h-12 bg-yellow-200 rounded-full flex items-center justify-center text-yellow-700">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                </div>
+                <div class="bg-green-50 rounded-2xl p-6 border border-green-100 flex justify-between items-center shadow-sm">
+                    <div>
+                        <p class="text-green-700 text-sm font-semibold mb-1">Telah Dikembalikan</p>
+                        <h3 class="text-3xl font-bold text-green-900" id="stat-returned">0</h3>
+                    </div>
+                    <div class="w-12 h-12 bg-green-200 rounded-full flex items-center justify-center text-green-700">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 card-shadow border border-gray-100">
+                <h3 class="text-gray-700 font-semibold mb-4">Distribusi per Instansi</h3>
+                <div class="h-64 md:h-80 w-full">
+                    <canvas id="instansiChart"></canvas>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 card-shadow border border-gray-100">
+                    <h3 class="text-gray-700 font-semibold mb-4">Peminjaman Terbaru</h3>
+                    <div id="recent-list" class="space-y-3"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-6 card-shadow border border-gray-100">
+                    <h3 class="text-gray-700 font-semibold mb-4">Barang Sering Dipinjam</h3>
+                    <div id="top-items-list" class="space-y-3"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+   </main>
+
+   <div id="modal-detail" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto shadow-2xl">
+     <div class="p-6">
+      <div class="flex justify-between items-center mb-6 border-b pb-4"><h3 class="text-lg font-bold text-gray-800">Detail Data</h3><button onclick="closeModal()" class="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-all"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+      <div id="modal-content" class="text-sm"></div>
+     </div>
+    </div>
+   </div>
+
+   <div id="modal-preview" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+     <div class="p-4 border-b flex justify-between items-center bg-gray-50 shrink-0">
+         <h3 class="text-lg font-bold text-gray-800">Pratinjau Cetak</h3>
+         <button onclick="closePreviewModal()" class="p-2 bg-white border hover:bg-gray-100 rounded-full transition-all"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+     </div>
+     
+     <div class="p-4 bg-white border-b overflow-x-auto whitespace-nowrap shrink-0">
+         <div class="flex gap-2">
+            <button onclick="changeTemplate('modern')" class="template-btn template-active px-3 py-2 border rounded-lg text-xs font-medium flex items-center gap-1">Modern</button> 
+            <button onclick="changeTemplate('classic')" class="template-btn px-3 py-2 border rounded-lg text-xs font-medium flex items-center gap-1">Klasik</button> 
+            <button onclick="changeTemplate('minimalist')" class="template-btn px-3 py-2 border rounded-lg text-xs font-medium flex items-center gap-1">Minimalis</button> 
+            <button onclick="changeTemplate('formal')" class="template-btn px-3 py-2 border rounded-lg text-xs font-medium flex items-center gap-1">Formal</button>
+         </div>
+     </div>
+
+     <div class="flex-1 overflow-auto bg-gray-100 p-4 md:p-8">
+        <div class="overflow-x-auto">
+            <div id="preview-content" class="bg-white shadow-lg mx-auto transition-all origin-top" style="min-width: 700px;"></div>
+        </div>
+     </div>
+
+     <div class="p-4 border-t bg-white flex justify-end gap-3 shrink-0">
+         <button onclick="closePreviewModal()" class="px-5 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium text-sm hover:bg-gray-200">Tutup</button> 
+         <button id="btn-print-from-preview" class="px-5 py-2.5 bg-blue-600 text-white rounded-lg font-medium text-sm hover:bg-blue-700 flex items-center gap-2 shadow-lg"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z" /></svg> Cetak Sekarang</button>
+     </div>
+    </div>
+   </div>
+
+   <div id="modal-delete" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4 animate-fade-in">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+     <div class="text-center">
+         <div class="mx-auto w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mb-4"><svg class="w-7 h-7 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg></div>
+         <h3 class="text-lg font-bold text-gray-800 mb-2">Hapus Data?</h3>
+         <p class="text-sm text-gray-600 mb-6">Pilih metode penghapusan:</p>
+         <div class="flex flex-col gap-3">
+             <button onclick="confirmDelete('local')" class="w-full px-4 py-3 bg-gray-100 text-gray-700 rounded-xl font-medium hover:bg-gray-200 text-sm">Hapus di Tampilan (Lokal)</button> 
+             <button onclick="confirmDelete('server')" class="w-full px-4 py-3 bg-red-600 text-white rounded-xl font-medium hover:bg-red-700 shadow-md text-sm">Hapus Permanen (Database)</button>
+             <button onclick="closeDeleteModal()" class="w-full px-4 py-2 text-gray-400 hover:text-gray-600 text-xs mt-2">Batal</button>
+         </div>
+     </div>
+    </div>
+   </div>
+  </div>
+
+  <script>
+    // --- KONFIGURASI API ---
+    // [PENTING] GANTI URL DI BAWAH INI DENGAN URL DEPLOYMENT APP SCRIPT ANDA
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxBTx6BgHU4yCcvjhxYPy7B9kcK8mB1xZAOZC30zyVNdZBSvndcxQYSPqRbuwK-KSoY/exec'; 
+
+    const defaultConfig = { nama_instansi: 'Dinas Pendidikan Kabupaten Blitar', nama_penanggung_jawab: 'Bagian Aset' };
+    let allData = [], deleteTargetId = null, editTargetId = null, currentPreviewItem = null, currentTemplate = 'modern';
+    let chartInstance = null;
+
+    function setLoading(isLoading, text = "Memuat Data...") {
+        const overlay = document.getElementById('loading-overlay');
+        const overlayText = document.getElementById('loading-text');
+        overlayText.textContent = text;
+        overlay.style.display = isLoading ? 'flex' : 'none';
+    }
+
+    // --- API HANDLER ---
+    async function apiRequest(action, data = null) {
+        if(API_URL.includes('PASTE_URL')) {
+            showToast('Harap atur URL Google Script di kode HTML', 'error');
+            return null;
+        }
+
+        try {
+            const url = `${API_URL}?action=${action}`;
+            const options = {
+                method: 'POST', 
+                body: JSON.stringify(data || {}) 
+            };
+            const response = await fetch(url, options);
+            const result = await response.json();
+            if (result.result === 'error') throw new Error(result.message);
+            return result;
+        } catch (error) {
+            console.error('API Error:', error);
+            showToast('Gagal terhubung ke server', 'error');
+            return null;
+        }
+    }
+
+    async function loadData() {
+        setLoading(true, "Mengambil Data...");
+        try {
+            if(API_URL.includes('PASTE_URL')) return;
+            const res = await fetch(`${API_URL}?action=read`);
+            const json = await res.json();
+            
+            if (json.result === 'success') {
+                allData = json.data.sort((a, b) => b.id - a.id);
+                filterData();
+            } else {
+                showToast('Gagal memuat data: ' + json.message, 'error');
+            }
+        } catch (e) {
+            console.error(e);
+            showToast('Koneksi Error', 'error');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    // --- FILTER LOGIC ---
+    function toggleDateFilter() {
+        const type = document.getElementById('filter-type').value;
+        const container = document.getElementById('filter-input-container');
+        
+        let inputHTML = '';
+        if (type === 'all') {
+            inputHTML = `<input type="text" disabled class="w-full px-4 py-2 border border-gray-200 bg-gray-100 rounded-xl text-sm text-gray-400" value="Semua Data">`;
+        } else if (type === 'daily') {
+            const today = new Date().toISOString().split('T')[0];
+            inputHTML = `<input type="date" id="filter-date-val" onchange="filterData()" value="${today}" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm">`;
+        } else if (type === 'monthly') {
+            const today = new Date().toISOString().slice(0, 7);
+            inputHTML = `<input type="month" id="filter-date-val" onchange="filterData()" value="${today}" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm">`;
+        } else if (type === 'yearly') {
+            const years = [...new Set(allData.map(d => new Date(d.tanggal_pinjam.replace(/'/g, '')).getFullYear()))].sort().reverse();
+            const currentYear = new Date().getFullYear();
+            if(!years.includes(currentYear)) years.unshift(currentYear);
+            
+            let options = years.map(y => `<option value="${y}">${y}</option>`).join('');
+            inputHTML = `<select id="filter-date-val" onchange="filterData()" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 text-sm">${options}</select>`;
+        }
+        
+        container.innerHTML = inputHTML;
+        filterData();
+    }
+
+    function filterData() { 
+        const status = document.getElementById('filter-status').value; 
+        const type = document.getElementById('filter-type').value;
+        
+        let filtered = allData;
+
+        // 1. Filter Status
+        if (status !== 'all') {
+            filtered = filtered.filter(i => i.status === status);
+        }
+
+        // 2. Filter Date
+        if (type !== 'all') {
+            const dateInput = document.getElementById('filter-date-val');
+            if (dateInput) {
+                const filterVal = dateInput.value;
+                filtered = filtered.filter(item => {
+                    const itemDateStr = item.tanggal_pinjam.toString().replace(/'/g, '');
+                    if (!itemDateStr) return false;
+                    
+                    if (type === 'daily') {
+                        return itemDateStr.startsWith(filterVal); 
+                    } else if (type === 'monthly') {
+                        return itemDateStr.startsWith(filterVal);
+                    } else if (type === 'yearly') {
+                        return itemDateStr.startsWith(filterVal);
+                    }
+                    return true;
+                });
+            }
+        }
+
+        renderList(filtered); 
+    }
+
+    // --- TAB SWITCHER ---
+    function switchTab(tab) {
+        document.getElementById('section-form').classList.toggle('hidden', tab !== 'form');
+        document.getElementById('section-list').classList.toggle('hidden', tab !== 'list');
+        document.getElementById('section-stats').classList.toggle('hidden', tab !== 'stats');
+
+        ['form', 'list', 'stats'].forEach(t => {
+            const btn = document.getElementById(`tab-${t}`);
+            btn.classList.remove('tab-active', 'text-white');
+            btn.classList.add('text-gray-600', 'hover:bg-gray-100');
+        });
+
+        const activeBtn = document.getElementById(`tab-${tab}`);
+        activeBtn.classList.add('tab-active');
+        activeBtn.classList.remove('text-gray-600', 'hover:bg-gray-100');
+
+        if(tab === 'list') { 
+            if(allData.length === 0) loadData(); 
+            if(document.getElementById('filter-input-container').children.length === 0) toggleDateFilter();
+        }
+        if(tab === 'stats') {
+            if(allData.length === 0) loadData().then(renderStats);
+            else renderStats();
+        }
+    }
+
+    // --- RENDER STATS ---
+    function renderStats() {
+        const total = allData.length;
+        const pending = allData.filter(d => d.status === 'pending').length;
+        const returned = allData.filter(d => d.status === 'returned').length;
+
+        document.getElementById('stat-total').innerText = total;
+        document.getElementById('stat-pending').innerText = pending;
+        document.getElementById('stat-returned').innerText = returned;
+
+        const instansiCounts = {};
+        allData.forEach(d => {
+            const inst = d.instansi || 'Lainnya';
+            instansiCounts[inst] = (instansiCounts[inst] || 0) + 1;
+        });
+
+        const ctx = document.getElementById('instansiChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(instansiCounts),
+                datasets: [{
+                    label: 'Jumlah Peminjaman',
+                    data: Object.values(instansiCounts),
+                    backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+
+        const recentContainer = document.getElementById('recent-list');
+        recentContainer.innerHTML = allData.slice(0, 5).map(d => {
+            let badgeColor = d.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : (d.status === 'returned' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700');
+            let statusLabel = d.status === 'pending' ? 'Menunggu' : (d.status === 'returned' ? 'Kembali' : 'Disetujui');
+            return `
+            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <div>
+                    <p class="font-bold text-gray-800 text-sm truncate w-40 md:w-auto">${d.nama_peminjam}</p>
+                    <p class="text-xs text-gray-500">${formatDate(d.tanggal_pinjam.toString().replace(/'/g, ''))}</p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-bold ${badgeColor}">${statusLabel}</span>
+            </div>`;
+        }).join('');
+
+        const itemCounts = {};
+        allData.forEach(row => {
+            try {
+                let items = JSON.parse(row.barang_dipinjam);
+                if (typeof items === 'string') items = [{ nama: items, jumlah: 1 }];
+                items.forEach(i => {
+                    itemCounts[i.nama] = (itemCounts[i.nama] || 0) + parseInt(i.jumlah || 1);
+                });
+            } catch(e) {}
+        });
+
+        const sortedItems = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const topContainer = document.getElementById('top-items-list');
+        topContainer.innerHTML = sortedItems.map(([nama, count]) => `
+            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                <p class="font-medium text-gray-700 text-sm">${nama}</p>
+                <span class="px-2 py-1 bg-blue-100 text-blue-700 rounded-md text-xs font-bold">${count}x</span>
+            </div>
+        `).join('');
+    }
+
+    function toggleUnitInput(select) {
+        const manualInput = document.getElementById('instansi_manual');
+        if (select.value === 'lainnya') { manualInput.classList.remove('hidden'); manualInput.required = true; manualInput.focus(); } 
+        else { manualInput.classList.add('hidden'); manualInput.required = false; manualInput.value = ''; }
+    }
+
+    function addBarang(nama = '', jumlah = 1) {
+      const container = document.getElementById('barang-container');
+      const div = document.createElement('div');
+      div.className = 'barang-item flex gap-2 animate-fade-in';
+      div.innerHTML = `
+        <input type="text" class="barang-nama-input flex-[2] px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm" placeholder="Nama barang" value="${nama}" required> 
+        <input type="number" class="barang-jumlah-input flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 transition-all text-sm" placeholder="Jml" min="1" value="${jumlah}" required> 
+        <button type="button" onclick="removeBarang(this)" class="px-3 py-3 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-all"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>`;
+      container.appendChild(div);
+    }
+    function removeBarang(btn) { if (document.querySelectorAll('.barang-item').length > 1) btn.parentElement.remove(); }
+    function showToast(message, type = 'success') {
+      const existing = document.querySelector('.toast'); if (existing) existing.remove();
+      const toast = document.createElement('div'); toast.className = `toast toast-${type}`; toast.textContent = message;
+      document.body.appendChild(toast); setTimeout(() => toast.remove(), 3000);
+    }
+
+    function startEdit(id) {
+        const item = allData.find(d => d.id == id); if(!item) return;
+        editTargetId = item.id;
+        document.getElementById('nama_peminjam').value = item.nama_peminjam;
+        document.getElementById('no_hp').value = item.no_hp;
+        document.getElementById('keperluan').value = item.keperluan;
+        let tglPinjam = item.tanggal_pinjam;
+        let tglKembali = item.tanggal_kembali;
+        if(tglPinjam && tglPinjam.includes('T')) tglPinjam = tglPinjam.split('T')[0];
+        if(tglKembali && tglKembali.includes('T')) tglKembali = tglKembali.split('T')[0];
+        tglPinjam = tglPinjam.replace(/'/g, '');
+        tglKembali = tglKembali.replace(/'/g, '');
+
+        document.getElementById('tanggal_pinjam').value = tglPinjam;
+        document.getElementById('tanggal_kembali').value = tglKembali;
+        
+        const select = document.getElementById('instansi_select');
+        const manualInput = document.getElementById('instansi_manual');
+        const options = Array.from(select.options).map(opt => opt.value);
+        if(options.includes(item.instansi)) { select.value = item.instansi; manualInput.classList.add('hidden'); } 
+        else { select.value = 'lainnya'; manualInput.value = item.instansi; manualInput.classList.remove('hidden'); }
+        
+        document.getElementById('barang-container').innerHTML = '';
+        let barangList = []; try { barangList = JSON.parse(item.barang_dipinjam || '[]'); } catch(e) {}
+        if(barangList.length === 0) addBarang(); else barangList.forEach(b => addBarang(b.nama, b.jumlah));
+        
+        document.getElementById('btn-submit').innerHTML = `Perbarui Data`;
+        document.getElementById('btn-cancel-edit').classList.remove('hidden');
+        document.getElementById('edit-alert').classList.remove('hidden');
+        switchTab('form'); window.scrollTo(0,0);
+    }
+
+    function cancelEdit() {
+        editTargetId = null;
+        document.getElementById('form-peminjaman').reset();
+        document.getElementById('instansi_manual').classList.add('hidden');
+        document.getElementById('btn-submit').innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg> Simpan Data`;
+        document.getElementById('btn-cancel-edit').classList.add('hidden');
+        document.getElementById('edit-alert').classList.add('hidden');
+        document.getElementById('barang-container').innerHTML = '';
+        addBarang();
+        document.getElementById('tanggal_pinjam').value = new Date().toISOString().split('T')[0];
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      const barangList = Array.from(document.querySelectorAll('.barang-item')).map(item => ({
+          nama: item.querySelector('.barang-nama-input').value.trim(),
+          jumlah: parseInt(item.querySelector('.barang-jumlah-input').value) || 1
+      })).filter(b => b.nama);
+      
+      if (barangList.length === 0) { showToast('Harap isi minimal satu barang', 'error'); return; }
+      
+      const selectInstansi = document.getElementById('instansi_select');
+      let instansiValue = selectInstansi.value;
+      if (instansiValue === 'lainnya') {
+          instansiValue = document.getElementById('instansi_manual').value.trim();
+          if(!instansiValue) { showToast('Mohon isi nama Unit Kerja', 'error'); return; }
+      }
+
+      const payload = {
+        nama_peminjam: document.getElementById('nama_peminjam').value,
+        instansi: instansiValue,
+        no_hp: document.getElementById('no_hp').value,
+        keperluan: document.getElementById('keperluan').value,
+        tanggal_pinjam: document.getElementById('tanggal_pinjam').value,
+        tanggal_kembali: document.getElementById('tanggal_kembali').value,
+        barang_dipinjam: JSON.stringify(barangList),
+        status: 'pending' 
+      };
+
+      setLoading(true, "Menyimpan...");
+      const btn = document.getElementById('btn-submit'); btn.disabled = true;
+
+      try {
+          if(editTargetId) {
+            payload.id = editTargetId;
+            const oldItem = allData.find(d => d.id == editTargetId);
+            if(oldItem) payload.status = oldItem.status;
+
+            const res = await apiRequest('update', payload);
+            if(res && res.result === 'success') {
+                showToast('Data diperbarui!');
+                cancelEdit();
+                await loadData();
+            }
+          } else {
+            payload.id = Date.now().toString(); 
+            const res = await apiRequest('create', payload);
+            if(res && res.result === 'success') {
+                showToast('Data disimpan!');
+                cancelEdit();
+                await loadData(); 
+            }
+          }
+      } catch (err) {
+          showToast('Gagal menyimpan data', 'error');
+      } finally {
+          setLoading(false);
+          btn.disabled = false;
+      }
+    }
+
+    function renderList(data) {
+      const container = document.getElementById('list-container');
+      if (!data || data.length === 0) { container.innerHTML = `<div class="text-center py-20"><p class="text-gray-400 font-medium">Belum ada data.</p></div>`; return; }
+      
+      container.innerHTML = data.map(item => {
+        let barangList = []; try { barangList = JSON.parse(item.barang_dipinjam || '[]'); } catch (e) { barangList = [item.barang_dipinjam]; }
+        if (barangList.length > 0 && typeof barangList[0] === 'string') barangList = barangList.map(b => ({ nama: b, jumlah: 1 }));
+        
+        const barangText = barangList.slice(0, 2).map(b => `${b.nama} (${b.jumlah})`).join(', ') + (barangList.length > 2 ? ` +${barangList.length - 2} lainnya` : '');
+        
+        let badgeClass, badgeText, btnClass, btnText;
+        if (item.status === 'pending') { badgeClass = 'badge-pending'; badgeText = 'Menunggu'; btnText = 'Setujui'; btnClass = 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'; } 
+        else if (item.status === 'approved') { badgeClass = 'badge-approved'; badgeText = 'Disetujui'; btnText = 'Kembalikan'; btnClass = 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'; } 
+        else { badgeClass = 'badge-returned'; badgeText = 'Dikembalikan'; btnText = 'Reset'; btnClass = 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'; }
+
+        const cleanDate = (d) => {
+            if(!d) return '-';
+            return formatDate(d.toString().replace(/'/g, ''));
+        }
+
+        return `
+        <div class="bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col">
+            <div class="p-4 md:p-5 flex-1">
+                <div class="flex flex-col md:flex-row md:items-center justify-between mb-3 gap-2">
+                     <div class="order-2 md:order-1"><h4 class="font-bold text-gray-900 text-base md:text-lg">${item.nama_peminjam}</h4></div>
+                     <div class="order-1 md:order-2 self-start md:self-auto"><span class="status-badge ${badgeClass}">${badgeText}</span></div>
+                </div>
+                <div class="space-y-2 text-sm text-gray-600">
+                    <p class="flex items-center gap-2"><svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg> ${item.instansi}</p>
+                    <p class="flex items-center gap-2"><svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg> ${cleanDate(item.tanggal_pinjam)} - ${cleanDate(item.tanggal_kembali)}</p>
+                    <p class="flex items-start gap-2"><svg class="w-4 h-4 text-gray-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg> <span class="line-clamp-2">${barangText}</span></p>
+                </div>
+            </div>
+            
+            <div class="bg-slate-50 px-4 py-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="flex w-full sm:w-auto gap-2 justify-end"> <button onclick="startEdit('${item.id}')" class="p-2.5 text-amber-600 border border-amber-300 hover:bg-amber-50 rounded-xl transition-all shadow-sm" title="Edit Data">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    </button>
+                    <button onclick="showDetail('${item.id}')" class="p-2.5 text-blue-600 border border-blue-300 hover:bg-blue-50 rounded-xl transition-all shadow-sm" title="Lihat Detail">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                    </button>
+                    <button onclick="previewPDF('${item.id}')" class="p-2.5 text-slate-600 border border-slate-300 hover:bg-slate-50 rounded-xl transition-all shadow-sm" title="Cetak Dokumen">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z" /></svg>
+                    </button>
+                </div>
+                <div class="flex w-full sm:w-auto gap-2">
+                    <button onclick="updateStatus('${item.id}')" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all border shadow-sm ${btnClass}">${btnText}</button>
+                    <button onclick="showDeleteModal('${item.id}')" class="px-3 py-2 text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100 rounded-lg transition-all" title="Hapus"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                </div>
+            </div>
+        </div>`;
+      }).join('');
+    }
+
+    function formatDate(d) { 
+        if(!d) return '-'; 
+        const raw = d.toString().replace(/'/g, '');
+        return new Date(raw).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); 
+    }
+
+    function showDetail(id) {
+      const item = allData.find(d => d.id == id); if (!item) return;
+      let barangList = []; try { barangList = JSON.parse(item.barang_dipinjam || '[]'); } catch (e) { barangList = [item.barang_dipinjam]; }
+      if (barangList.length > 0 && typeof barangList[0] === 'string') barangList = barangList.map(b => ({ nama: b, jumlah: 1 }));
+      let badgeClass, badgeText;
+      if (item.status === 'pending') { badgeClass = 'badge-pending'; badgeText = 'Menunggu'; } else if (item.status === 'approved') { badgeClass = 'badge-approved'; badgeText = 'Disetujui'; } else { badgeClass = 'badge-returned'; badgeText = 'Dikembalikan'; }
+      
+      const cleanDate = (d) => d.toString().replace(/'/g, '');
+
+      document.getElementById('modal-content').innerHTML = `<div class="space-y-4"><div class="flex items-center gap-2 mb-4"><span class="status-badge ${badgeClass}">${badgeText}</span></div><div class="grid md:grid-cols-2 gap-4"><div><p class="text-xs text-gray-500 uppercase tracking-wide">Nama</p><p class="font-semibold text-gray-900">${item.nama_peminjam}</p></div><div><p class="text-xs text-gray-500 uppercase tracking-wide">Unit Kerja</p><p class="font-semibold text-gray-900">${item.instansi}</p></div><div><p class="text-xs text-gray-500 uppercase tracking-wide">Kontak</p><p class="font-semibold text-gray-900">${item.no_hp}</p></div><div><p class="text-xs text-gray-500 uppercase tracking-wide">Keperluan</p><p class="font-semibold text-gray-900">${item.keperluan}</p></div><div><p class="text-xs text-gray-500 uppercase tracking-wide">Pinjam</p><p class="font-semibold text-gray-900">${formatDate(cleanDate(item.tanggal_pinjam))}</p></div><div><p class="text-xs text-gray-500 uppercase tracking-wide">Kembali</p><p class="font-semibold text-gray-900">${formatDate(cleanDate(item.tanggal_kembali))}</p></div></div><div class="mt-4 pt-4 border-t"><p class="text-sm font-bold text-gray-700 mb-3">Daftar Barang:</p><ul class="space-y-2 bg-gray-50 p-3 rounded-lg">${barangList.map(b => `<li class="flex justify-between text-sm"><span class="text-gray-700">${b.nama}</span><span class="font-bold text-blue-600">${b.jumlah} unit</span></li>`).join('')}</ul></div></div>`;
+      document.getElementById('modal-detail').classList.remove('hidden'); document.getElementById('modal-detail').classList.add('flex');
+    }
+    function closeModal() { document.getElementById('modal-detail').classList.add('hidden'); document.getElementById('modal-detail').classList.remove('flex'); }
+
+    function showDeleteModal(id) { deleteTargetId = id; document.getElementById('modal-delete').classList.remove('hidden'); document.getElementById('modal-delete').classList.add('flex'); }
+    function closeDeleteModal() { deleteTargetId = null; document.getElementById('modal-delete').classList.add('hidden'); document.getElementById('modal-delete').classList.remove('flex'); }
+    
+    // --- CONFIRM DELETE (UPDATED) ---
+    async function confirmDelete(mode) { 
+        if (!deleteTargetId) return; 
+
+        // 1. Mode Lokal (Hanya di tampilan)
+        if (mode === 'local') {
+            allData = allData.filter(d => d.id != deleteTargetId);
+            filterData();
+            closeDeleteModal();
+            showToast('Data disembunyikan dari tampilan');
+            return;
+        }
+
+        // 2. Mode Server (Permanen)
+        setLoading(true, "Menghapus Permanen...");
+        try {
+            const res = await apiRequest('delete', { id: deleteTargetId });
+            if(res && res.result === 'success') {
+                showToast('Data dihapus permanen');
+                // Hapus juga dari lokal agar sinkron
+                allData = allData.filter(d => d.id != deleteTargetId);
+                filterData();
+            }
+        } catch(e) { showToast('Gagal menghapus', 'error'); }
+        finally { setLoading(false); closeDeleteModal(); }
+    }
+
+    async function updateStatus(id) {
+      const item = allData.find(d => d.id == id);
+      if (!item) return;
+      const statusOrder = ['pending', 'approved', 'returned'];
+      const currentIndex = statusOrder.indexOf(item.status);
+      const nextStatus = statusOrder[(currentIndex + 1) % statusOrder.length];
+      
+      setLoading(true, "Mengupdate Status...");
+      let pinjam = item.tanggal_pinjam.toString().replace(/'/g, '');
+      let kembali = item.tanggal_kembali.toString().replace(/'/g, '');
+
+      const payload = {
+          id: item.id,
+          nama_peminjam: item.nama_peminjam,
+          instansi: item.instansi,
+          no_hp: item.no_hp,
+          keperluan: item.keperluan,
+          tanggal_pinjam: pinjam,
+          tanggal_kembali: kembali,
+          barang_dipinjam: item.barang_dipinjam,
+          status: nextStatus
+      };
+
+      try {
+          const res = await apiRequest('update', payload);
+          if(res && res.result === 'success') {
+              showToast('Status berhasil diperbarui');
+              await loadData();
+              if(document.getElementById('section-stats').classList.contains('hidden') === false) {
+                  renderStats(); 
+              }
+          }
+      } catch(e) { showToast('Gagal update status', 'error'); }
+      finally { setLoading(false); }
+    }
+
+    function previewPDF(id) {
+      const item = allData.find(d => d.id == id); if (!item) { showToast('Data tidak ditemukan', 'error'); return; }
+      currentPreviewItem = item; currentTemplate = 'modern';
+      document.querySelectorAll('.template-btn').forEach(btn => { btn.classList.remove('template-active', 'border-blue-500', 'bg-blue-50', 'text-blue-700'); btn.classList.add('border-gray-300', 'bg-white', 'text-gray-700'); });
+      document.querySelector('[onclick="changeTemplate(\'modern\')"]').classList.add('template-active', 'border-blue-500', 'bg-blue-50', 'text-blue-700'); document.querySelector('[onclick="changeTemplate(\'modern\')"]').classList.remove('border-gray-300', 'bg-white', 'text-gray-700');
+      renderPreview();
+      document.getElementById('modal-preview').classList.remove('hidden'); document.getElementById('modal-preview').classList.add('flex');
+      document.getElementById('btn-print-from-preview').onclick = () => { closePreviewModal(); printPDF(id, currentTemplate); };
+    }
+    function closePreviewModal() { document.getElementById('modal-preview').classList.add('hidden'); document.getElementById('modal-preview').classList.remove('flex'); currentPreviewItem = null; }
+    function changeTemplate(name) {
+      currentTemplate = name;
+      document.querySelectorAll('.template-btn').forEach(btn => { btn.classList.remove('template-active', 'border-blue-500', 'bg-blue-50', 'text-blue-700'); btn.classList.add('border-gray-300', 'bg-white', 'text-gray-700'); });
+      const activeBtn = document.querySelector(`[onclick="changeTemplate('${name}')"]`); activeBtn.classList.add('template-active', 'border-blue-500', 'bg-blue-50', 'text-blue-700'); activeBtn.classList.remove('border-gray-300', 'bg-white', 'text-gray-700');
+      renderPreview();
+    }
+    function renderPreview() {
+      if (!currentPreviewItem) return;
+      const item = {...currentPreviewItem};
+      item.tanggal_pinjam = item.tanggal_pinjam.toString().replace(/'/g, '');
+      item.tanggal_kembali = item.tanggal_kembali.toString().replace(/'/g, '');
+
+      const templates = { modern: getModernTemplate, classic: getClassicTemplate, minimalist: getMinimalistTemplate, formal: getFormalTemplate };
+      document.getElementById('preview-content').innerHTML = templates[currentTemplate](item);
+    }
+
+    // --- TEMPLATE GENERATORS ---
+    function getCommonData(item) {
+        let barangList = []; try { barangList = JSON.parse(item.barang_dipinjam || '[]'); } catch (e) { barangList = [item.barang_dipinjam]; }
+        if (barangList.length > 0 && typeof barangList[0] === 'string') barangList = barangList.map(b => ({ nama: b, jumlah: 1 }));
+        const statusText = item.status === 'approved' ? 'Disetujui' : item.status === 'returned' ? 'Dikembalikan' : 'Menunggu';
+        return { barangList, statusText, config: defaultConfig };
+    }
+    
+    function getModernTemplate(item) { const { barangList, statusText, config } = getCommonData(item); return `<div style="font-family: 'Poppins', sans-serif; color: #1e293b; max-width: 800px; margin: 0 auto; background: white; padding: 40px;"><div style="background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: white; text-align: center; padding: 25px; border-radius: 10px; margin-bottom: 25px; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);"><h1 style="font-size: 20px; margin: 8px 0; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">${config.nama_instansi}</h1><div style="height: 2px; width: 80px; background: rgba(255,255,255,0.5); margin: 12px auto;"></div><h2 style="font-size: 17px; margin: 8px 0; font-weight: 600;">BUKTI PEMINJAMAN BARANG</h2><p style="font-size: 13px; margin: 8px 0; opacity: 0.9;">Nomor: ${item.id} | ${formatDate(new Date())}</p></div><div style="background: #eff6ff; border-radius: 10px; padding: 20px; margin-bottom: 20px; border-left: 4px solid #3b82f6;"><h3 style="font-size: 15px; font-weight: 700; color: #1e40af; margin: 0 0 12px 0; text-transform: uppercase;">DATA PEMINJAM</h3><table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><tr><td style="padding: 12px; font-weight: 600; color: #475569; width: 35%; vertical-align: top;">Nama Peminjam</td><td style="padding: 12px; font-weight: 500; vertical-align: top; word-wrap: break-word;">${item.nama_peminjam}</td></tr><tr style="background: #f8fafc;"><td style="padding: 12px; font-weight: 600; color: #475569; vertical-align: top;">Instansi</td><td style="padding: 12px; font-weight: 500; vertical-align: top; word-wrap: break-word;">${item.instansi}</td></tr><tr><td style="padding: 12px; font-weight: 600; color: #475569; vertical-align: top;">No. HP</td><td style="padding: 12px; font-weight: 500; vertical-align: top; word-wrap: break-word;">${item.no_hp}</td></tr><tr style="background: #f8fafc;"><td style="padding: 12px; font-weight: 600; color: #475569; vertical-align: top;">Keperluan</td><td style="padding: 12px; font-weight: 500; vertical-align: top; word-wrap: break-word; white-space: pre-wrap;">${item.keperluan}</td></tr></table></div><div style="background: #f0fdf4; border-radius: 10px; padding: 20px; margin-bottom: 20px; border-left: 4px solid #10b981;"><h3 style="font-size: 15px; font-weight: 700; color: #047857; margin: 0 0 12px 0; text-transform: uppercase;">PERIODE PEMINJAMAN</h3><table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><tr><td style="padding: 12px; font-weight: 600; color: #475569; width: 35%;">Tanggal Pinjam</td><td style="padding: 12px; font-weight: 500;">${formatDate(item.tanggal_pinjam)}</td></tr><tr style="background: #f8fafc;"><td style="padding: 12px; font-weight: 600; color: #475569;">Tanggal Kembali</td><td style="padding: 12px; font-weight: 500;">${formatDate(item.tanggal_kembali)}</td></tr><tr><td style="padding: 12px; font-weight: 600; color: #475569;">Status</td><td style="padding: 12px;"><span style="background:${item.status === 'approved' ? '#10b981' : item.status === 'returned' ? '#8b5cf6' : '#f59e0b'}; color:white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700;">${statusText.toUpperCase()}</span></td></tr></table></div><div style="background: #fffbeb; border-radius: 10px; padding: 20px; margin-bottom: 25px; border-left: 4px solid #f59e0b;"><h3 style="font-size: 15px; font-weight: 700; color: #92400e; margin: 0 0 12px 0; text-transform: uppercase;">BARANG DIPINJAM</h3><table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><thead style="background: #fef3c7; color: #92400e;"><tr><th style="padding: 12px; text-align: center; width: 50px;">No</th><th style="padding: 12px; text-align: left;">Nama Barang</th><th style="padding: 12px; text-align: center; width: 100px;">Jumlah</th></tr></thead><tbody>${barangList.map((b, i) => `<tr style="background: ${i%2?'#fff':'#fefce8'}"><td style="padding: 10px; text-align: center; font-weight: 600;">${i+1}</td><td style="padding: 10px;">${b.nama}</td><td style="padding: 10px; text-align: center; font-weight: 600;">${b.jumlah}</td></tr>`).join('')}</tbody></table></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 40px;"><div style="text-align: center;"><p style="font-weight: 600; margin-bottom: 60px;">Peminjam</p><div style="border-bottom: 2px solid #cbd5e1; margin-bottom: 5px;"></div><p style="font-weight: 600;">${item.nama_peminjam}</p></div><div style="text-align: center;"><p style="font-weight: 600; margin-bottom: 60px;">Penanggung Jawab</p><div style="border-bottom: 2px solid #cbd5e1; margin-bottom: 5px;"></div><p style="font-weight: 600;">${config.nama_penanggung_jawab}</p></div></div><div style="border-top: 3px dashed #cbd5e1; margin: 50px 0 30px 0;"></div><div style="background: #f0fdf4; border-radius: 10px; padding: 25px; border: 3px solid #10b981; text-align: center;"><h3 style="font-size: 16px; font-weight: 700; color: #047857; margin: 0 0 10px 0; text-transform: uppercase;">SUDAH DIKEMBALIKAN</h3><p style="font-size: 14px; color: #065f46; margin-bottom: 30px; font-style: italic;">Barang telah diperiksa dan diterima kembali dalam kondisi baik.</p><div style="display: inline-block; text-align: center;"><p style="font-weight: 600; margin-bottom: 10px; color: #1e293b;">Penanggung Jawab Aset</p><div style="height: 80px; width: 200px; border-bottom: 2px solid #10b981; margin: 0 auto 10px auto;"></div><p style="font-weight: 700; font-size: 16px; color: #1e293b; margin: 0;">${config.nama_penanggung_jawab}</p></div></div></div>`; }
+    
+    function getClassicTemplate(item) { const { barangList, statusText, config } = getCommonData(item); return `<div style="font-family: 'Inter', sans-serif; color: #334155; max-width: 800px; margin: 0 auto; background: white; padding: 40px; border: 1px solid #e2e8f0;"><div style="text-align: center; padding-bottom: 20px; margin-bottom: 30px; border-bottom: 2px solid #1e40af;"><h1 style="font-size: 22px; margin: 0 0 5px 0; font-weight: 700; color: #1e40af; text-transform: uppercase; letter-spacing: 0.5px;">${config.nama_instansi}</h1><h2 style="font-size: 16px; margin: 0; font-weight: 500; color: #64748b;">Dokumen Peminjaman Aset & Inventaris</h2><p style="font-size: 13px; margin-top: 10px; color: #94a3b8;">No. Referensi: <strong>${item.id}</strong></p></div><div style="margin-bottom: 30px;"><div style="background: #f1f5f9; padding: 10px 15px; border-left: 4px solid #1e40af; margin-bottom: 15px;"><h3 style="font-size: 15px; font-weight: 600; text-transform: uppercase; margin: 0; color: #1e40af;">Informasi Peminjam</h3></div><table style="width: 100%; border-collapse: separate; border-spacing: 0 8px;"><tr><td style="width: 180px; font-weight: 600; color: #475569; vertical-align: top;">Nama Lengkap</td><td style="font-weight: 500; vertical-align: top; word-wrap: break-word;">: ${item.nama_peminjam}</td></tr><tr><td style="font-weight: 600; color: #475569; vertical-align: top;">Instansi / Unit</td><td style="font-weight: 500; vertical-align: top; word-wrap: break-word;">: ${item.instansi}</td></tr><tr><td style="font-weight: 600; color: #475569; vertical-align: top;">Kontak (HP)</td><td style="font-weight: 500; vertical-align: top; word-wrap: break-word;">: ${item.no_hp}</td></tr><tr><td style="font-weight: 600; color: #475569; vertical-align: top;">Keperluan</td><td style="font-weight: 500; vertical-align: top; word-wrap: break-word; white-space: pre-wrap;">: ${item.keperluan}</td></tr></table></div><div style="margin-bottom: 30px;"><div style="background: #f1f5f9; padding: 10px 15px; border-left: 4px solid #1e40af; margin-bottom: 15px;"><h3 style="font-size: 15px; font-weight: 600; text-transform: uppercase; margin: 0; color: #1e40af;">Detail Waktu</h3></div><table style="width: 100%; border-collapse: separate; border-spacing: 0 8px;"><tr><td style="width: 180px; font-weight: 600; color: #475569;">Tanggal Pinjam</td><td style="font-weight: 500;">: ${formatDate(item.tanggal_pinjam)}</td></tr><tr><td style="font-weight: 600; color: #475569;">Tanggal Kembali</td><td style="font-weight: 500;">: ${formatDate(item.tanggal_kembali)}</td></tr><tr><td style="font-weight: 600; color: #475569;">Status Terkini</td><td style="font-weight: 600; color: #1e40af;">: ${statusText}</td></tr></table></div><div style="margin-bottom: 40px;"><div style="background: #f1f5f9; padding: 10px 15px; border-left: 4px solid #1e40af; margin-bottom: 15px;"><h3 style="font-size: 15px; font-weight: 600; text-transform: uppercase; margin: 0; color: #1e40af;">Daftar Barang</h3></div><table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0;"><thead><tr style="background: #1e40af; color: white;"><th style="padding: 12px; width: 50px; text-align: center; font-weight: 600;">No.</th><th style="padding: 12px; text-align: left; font-weight: 600;">Nama Barang</th><th style="padding: 12px; width: 120px; text-align: center; font-weight: 600;">Jumlah</th></tr></thead><tbody>${barangList.map((b, i) => `<tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 12px; text-align: center; color: #64748b;">${i+1}</td><td style="padding: 12px; font-weight: 500;">${b.nama}</td><td style="padding: 12px; text-align: center; font-weight: 600; color: #1e40af;">${b.jumlah}</td></tr>`).join('')}</tbody></table></div><div style="display: flex; justify-content: space-between; margin-top: 60px; color: #1e293b;"><div style="text-align: center; width: 220px;"><p style="margin-bottom: 70px; font-weight: 600;">Peminjam,</p><p style="font-weight: 600; border-top: 1px solid #cbd5e1; padding-top: 10px;">${item.nama_peminjam}</p></div><div style="text-align: center; width: 220px;"><p style="margin-bottom: 70px; font-weight: 600;">Mengetahui, Bagian Aset</p><p style="font-weight: 600; border-top: 1px solid #cbd5e1; padding-top: 10px;">${config.nama_penanggung_jawab}</p></div></div><div style="border-top: 2px dashed #cbd5e1; margin: 50px 0 30px 0;"></div><div style="padding: 25px; border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 8px; text-align: center;"><h4 style="font-size: 16px; font-weight: 700; text-transform: uppercase; margin: 0 0 10px 0; color: #1e40af;">Bukti Pengembalian Barang</h4><p style="font-style: italic; margin-bottom: 40px; color: #64748b;">Barang telah diterima kembali dengan lengkap dan dalam kondisi baik.</p><div style="display: inline-block;"><div style="height: 60px; border-bottom: 1px solid #1e40af; width: 200px; margin-bottom: 10px;"></div><p style="font-weight: 700; color: #1e293b;">${config.nama_penanggung_jawab}</p></div></div></div>`; }
+    
+    function getMinimalistTemplate(item) { const { barangList, statusText, config } = getCommonData(item); return `<div style="font-family: 'Plus Jakarta Sans', sans-serif; color: #334155; max-width: 800px; margin: 0 auto; background: white; padding: 50px;"><h1 style="font-size: 24px; font-weight: 300; letter-spacing: -0.5px; color: #0f172a;">${config.nama_instansi}</h1><div style="height: 2px; width: 40px; background: #0f172a; margin: 20px 0;"></div><h2 style="font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: #64748b; margin-bottom: 5px;">Bukti Peminjaman</h2><p style="font-size: 12px; color: #94a3b8;">No. ${item.id} / ${formatDate(new Date())}</p><div style="margin-top: 40px;"><table style="width: 100%; border-collapse: collapse;"><tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 15px 0; color: #64748b; width: 30%; vertical-align: top;">Nama</td><td style="padding: 15px 0; font-weight: 500; color: #0f172a; vertical-align: top; word-wrap: break-word;">${item.nama_peminjam}</td></tr><tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 15px 0; color: #64748b; vertical-align: top;">Instansi</td><td style="padding: 15px 0; color: #0f172a; vertical-align: top; word-wrap: break-word;">${item.instansi}</td></tr><tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 15px 0; color: #64748b; vertical-align: top;">Kontak</td><td style="padding: 15px 0; color: #0f172a; vertical-align: top; word-wrap: break-word;">${item.no_hp}</td></tr><tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 15px 0; color: #64748b; vertical-align: top;">Keperluan</td><td style="padding: 15px 0; font-weight: 500; color: #0f172a; vertical-align: top; word-wrap: break-word; white-space: pre-wrap;">${item.keperluan}</td></tr><tr style="border-bottom: 1px solid #e2e8f0;"><td style="padding: 15px 0; color: #64748b; vertical-align: top;">Periode</td><td style="padding: 15px 0; color: #0f172a; vertical-align: top;">${formatDate(item.tanggal_pinjam)} — ${formatDate(item.tanggal_kembali)}</td></tr><tr style="border-bottom: 2px solid #0f172a;"><td style="padding: 15px 0; color: #64748b; vertical-align: top;">Status</td><td style="padding: 15px 0; font-weight: 600; color: #0f172a; vertical-align: top;">${statusText}</td></tr></table></div><div style="margin-top: 40px;"><h3 style="font-size: 12px; text-transform: uppercase; letter-spacing: 2px; color: #64748b; margin-bottom: 20px;">Barang Dipinjam</h3><ul style="list-style: none; padding: 0;">${barangList.map(b => `<li style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;"><span style="color: #0f172a;">${b.nama}</span><span style="font-weight: 600; color: #334155;">${b.jumlah}</span></li>`).join('')}</ul></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 50px; margin-top: 60px;"><div><p style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 40px;">Peminjam</p><div style="border-bottom: 1px solid #0f172a; padding-bottom: 5px;"><p style="font-weight: 500; color: #0f172a; margin: 0;">${item.nama_peminjam}</p></div></div><div><p style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; margin-bottom: 40px;">Penanggung Jawab</p><div style="border-bottom: 1px solid #0f172a; padding-bottom: 5px;"><p style="font-weight: 500; color: #0f172a; margin: 0;">${config.nama_penanggung_jawab}</p></div></div></div><div style="border-top: 2px dashed #94a3b8; margin: 60px 0 40px 0;"></div><div style="border: 1px solid #e2e8f0; padding: 30px; text-align: center; background: #f8fafc;"><h3 style="font-size: 14px; font-weight: 600; letter-spacing: 1px; margin: 0 0 10px 0; text-transform: uppercase; color: #0f172a;">SUDAH DIKEMBALIKAN</h3><p style="font-size: 12px; color: #64748b; margin-bottom: 30px;">Barang telah diperiksa dan diterima kembali dalam kondisi baik.</p><div style="display: inline-block; text-align: center;"><p style="font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #0f172a; text-transform: uppercase;">Penanggung Jawab Aset</p><div style="height: 60px; width: 180px; border-bottom: 1px solid #0f172a; margin: 0 auto 10px auto;"></div><p style="font-weight: 500; font-size: 14px; color: #0f172a; margin: 0;">${config.nama_penanggung_jawab}</p></div></div></div>`; }
+    
+    function getFormalTemplate(item) { const { barangList, statusText, config } = getCommonData(item); return `<div style="font-family: 'Inter', sans-serif; color: #1e293b; max-width: 800px; margin: 0 auto; background: white; padding: 50px;"><div style="display: flex; justify-content: space-between; align-items: end; border-bottom: 3px solid #1e40af; padding-bottom: 20px; margin-bottom: 40px;"><div><h1 style="margin: 0; font-size: 24px; font-weight: 800; text-transform: uppercase; color: #1e40af; letter-spacing: 0.5px;">${config.nama_instansi}</h1><p style="margin: 5px 0 0 0; font-size: 14px; color: #64748b; font-weight: 500;">Unit Manajemen Aset & Inventaris Daerah</p></div><div style="text-align: right;"><h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #334155; text-transform: uppercase;">Berita Acara Serah Terima</h2><p style="margin: 5px 0 0 0; font-size: 13px; color: #94a3b8;">No. Dokumen: <strong>${item.id}</strong></p></div></div><p style="margin-bottom: 25px; line-height: 1.6; color: #475569;">Dokumen ini menyatakan penyerahan sementara tanggung jawab penggunaan barang inventaris daerah pada tanggal <strong>${new Date(item.tanggal_pinjam.replace(/'/g, '')).toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'})}</strong>.</p><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 40px;"><div><h3 style="font-size: 14px; font-weight: 700; text-transform: uppercase; color: #1e40af; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">Pihak Peminjam</h3><table style="width: 100%; line-height: 1.8; font-size: 14px;"><tr><td style="width: 100px; color: #64748b; vertical-align: top;">Nama</td><td style="font-weight: 600; vertical-align: top; word-wrap: break-word;">: ${item.nama_peminjam}</td></tr><tr><td style="color: #64748b; vertical-align: top;">Instansi</td><td style="font-weight: 600; vertical-align: top; word-wrap: break-word;">: ${item.instansi}</td></tr><tr><td style="color: #64748b; vertical-align: top;">Kontak</td><td style="font-weight: 600; vertical-align: top; word-wrap: break-word;">: ${item.no_hp}</td></tr></table></div><div><h3 style="font-size: 14px; font-weight: 700; text-transform: uppercase; color: #1e40af; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">Detail Peminjaman</h3><table style="width: 100%; line-height: 1.8; font-size: 14px;"><tr><td style="width: 120px; color: #64748b; vertical-align: top;">Tgl. Kembali</td><td style="font-weight: 600; vertical-align: top;">: ${formatDate(item.tanggal_kembali.replace(/'/g, ''))}</td></tr><tr><td style="color: #64748b; vertical-align: top;">Keperluan</td><td style="font-weight: 600; vertical-align: top; word-wrap: break-word; white-space: pre-wrap;">: ${item.keperluan}</td></tr><tr><td style="color: #64748b; vertical-align: top;">Status</td><td style="font-weight: 600; color: #1e40af; vertical-align: top;">: ${statusText}</td></tr></table></div></div><h3 style="font-size: 14px; font-weight: 700; text-transform: uppercase; color: #334155; margin-bottom: 15px;">Rincian Barang Inventaris</h3><table style="width: 100%; border-collapse: collapse; font-size: 14px;"><thead><tr style="background: #f1f5f9; color: #334155;"><th style="border-bottom: 2px solid #e2e8f0; padding: 12px; width: 50px; text-align: center; font-weight: 700;">No</th><th style="border-bottom: 2px solid #e2e8f0; padding: 12px; text-align: left; font-weight: 700;">Deskripsi Barang</th><th style="border-bottom: 2px solid #e2e8f0; padding: 12px; width: 120px; text-align: center; font-weight: 700;">Kuantitas</th></tr></thead><tbody>${barangList.map((b, i) => `<tr><td style="border-bottom: 1px solid #e2e8f0; padding: 12px; text-align: center; color: #64748b;">${i+1}</td><td style="border-bottom: 1px solid #e2e8f0; padding: 12px; font-weight: 500;">${b.nama}</td><td style="border-bottom: 1px solid #e2e8f0; padding: 12px; text-align: center; font-weight: 600;">${b.jumlah}</td></tr>`).join('')}</tbody></table><div style="display: flex; justify-content: space-between; margin-top: 60px;"><div style="text-align: center; width: 250px;"><p style="font-size: 14px; font-weight: 600; color: #64748b; margin-bottom: 70px;">Pihak Peminjam,</p><p style="font-size: 16px; font-weight: 700; border-top: 2px solid #e2e8f0; padding-top: 10px;">${item.nama_peminjam}</p></div><div style="text-align: center; width: 250px;"><p style="font-size: 14px; font-weight: 600; color: #64748b; margin-bottom: 70px;">Mengetahui, Penanggung Jawab,</p><p style="font-size: 16px; font-weight: 700; border-top: 2px solid #e2e8f0; padding-top: 10px;">${config.nama_penanggung_jawab}</p></div></div><div style="border-top: 2px dashed #cbd5e1; margin: 50px 0 30px 0;"></div><div style="background: #f8fafc; padding: 25px; border-radius: 8px; border: 1px solid #e2e8f0;"><div style="display: flex; align-items: center; margin-bottom: 20px;"><div style="width: 4px; height: 20px; background: #1e40af; margin-right: 10px;"></div><h3 style="margin: 0; font-size: 15px; font-weight: 700; text-transform: uppercase; color: #1e40af;">Tanda Terima Pengembalian</h3></div><p style="margin-bottom: 30px; color: #475569; font-size: 14px;">Barang-barang tersebut di atas telah diperiksa dan diterima kembali dengan lengkap dan dalam keadaan baik oleh pihak pengelola aset.</p><div style="text-align: right;"><div style="display: inline-block; text-align: center; width: 250px;"><p style="font-size: 13px; font-weight: 600; color: #64748b; margin-bottom: 60px;">Diterima oleh Penanggung Jawab,</p><p style="font-size: 15px; font-weight: 700; border-top: 2px solid #e2e8f0; padding-top: 10px; color: #1e40af;">${config.nama_penanggung_jawab}</p></div></div></div><div style="text-align: center; margin-top: 40px; font-size: 11px; color: #94a3b8; font-family: monospace;"><p>Dicetak otomatis oleh Sistem Inventaris pada ${new Date().toLocaleString('id-ID')}</p></div></div>`; }
+
+    // --- Print Function ---
+    function printPDF(id, templateName) {
+      const item = allData.find(d => d.id == id); if (!item) return;
+      const cleanItem = {...item};
+      cleanItem.tanggal_pinjam = cleanItem.tanggal_pinjam.toString().replace(/'/g, '');
+      cleanItem.tanggal_kembali = cleanItem.tanggal_kembali.toString().replace(/'/g, '');
+
+      const templates = { modern: getModernTemplate, classic: getClassicTemplate, minimalist: getMinimalistTemplate, formal: getFormalTemplate };
+      const content = templates[templateName](cleanItem);
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(`<html><head><title>Cetak Dokumen - ${item.nama_peminjam}</title><style>@page { size: A4; margin: 0; } body { margin: 0; padding: 2cm; -webkit-print-color-adjust: exact; print-color-adjust: exact; } body > div { width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; padding: 0 !important; } ${templateName === 'classic' ? 'body > div { border: 2px solid #1e40af !important; padding: 20px !important; }' : ''} ${(templateName === 'formal' || templateName === 'minimalist') ? 'body > div { padding: 10px !important; border: none !important; }' : ''}</style></head><body>${content}<script>window.onload = function() { setTimeout(function() { window.print(); }, 500); }<\/script></body></html>`);
+      printWindow.document.close();
+    }
+
+    async function init() {
+      document.getElementById('tanggal_pinjam').value = new Date().toISOString().split('T')[0];
+      if(!API_URL.includes('PASTE_URL')) {
+        await loadData();
+      } else {
+        showToast('SILAKAN EDIT FILE HTML: Masukkan URL Google Script', 'error');
+      }
+    }
+    init();
+  </script>
+ </body>
+</html>
